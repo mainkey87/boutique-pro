@@ -1,38 +1,53 @@
-import { type User, type InsertUser } from "@shared/schema";
-import { randomUUID } from "crypto";
-
-// modify the interface with any CRUD methods
-// you might need
+import { db } from "./db";
+import { products, collections, type Product, type InsertProduct, type Collection, type InsertCollection } from "@shared/schema";
+import { eq } from "drizzle-orm";
 
 export interface IStorage {
-  getUser(id: string): Promise<User | undefined>;
-  getUserByUsername(username: string): Promise<User | undefined>;
-  createUser(user: InsertUser): Promise<User>;
+  getProducts(category?: string, isFeatured?: boolean): Promise<Product[]>;
+  getProduct(id: number): Promise<Product | undefined>;
+  getCollections(): Promise<Collection[]>;
+  getCollection(slug: string): Promise<Collection | undefined>;
+  createProduct(product: InsertProduct): Promise<Product>;
+  createCollection(collection: InsertCollection): Promise<Collection>;
 }
 
-export class MemStorage implements IStorage {
-  private users: Map<string, User>;
-
-  constructor() {
-    this.users = new Map();
+export class DatabaseStorage implements IStorage {
+  async getProducts(category?: string, isFeatured?: boolean): Promise<Product[]> {
+    const query = db.select().from(products);
+    if (category) {
+      // @ts-ignore - simple filter
+      query.where(eq(products.category, category));
+    }
+    if (isFeatured !== undefined) {
+      // @ts-ignore
+      query.where(eq(products.isFeatured, isFeatured));
+    }
+    return await query;
   }
 
-  async getUser(id: string): Promise<User | undefined> {
-    return this.users.get(id);
+  async getProduct(id: number): Promise<Product | undefined> {
+    const [product] = await db.select().from(products).where(eq(products.id, id));
+    return product;
   }
 
-  async getUserByUsername(username: string): Promise<User | undefined> {
-    return Array.from(this.users.values()).find(
-      (user) => user.username === username,
-    );
+  async getCollections(): Promise<Collection[]> {
+    return await db.select().from(collections);
   }
 
-  async createUser(insertUser: InsertUser): Promise<User> {
-    const id = randomUUID();
-    const user: User = { ...insertUser, id };
-    this.users.set(id, user);
-    return user;
+  async getCollection(slug: string): Promise<Collection | undefined> {
+    const [collection] = await db.select().from(collections).where(eq(collections.slug, slug));
+    return collection;
+  }
+
+  async createProduct(insertProduct: InsertProduct): Promise<Product> {
+    const [product] = await db.insert(products).values(insertProduct).returning();
+    return product;
+  }
+
+  async createCollection(insertCollection: InsertCollection): Promise<Collection> {
+    const [collection] = await db.insert(collections).values(insertCollection).returning();
+    return collection;
   }
 }
 
-export const storage = new MemStorage();
+export const storage = new DatabaseStorage();
