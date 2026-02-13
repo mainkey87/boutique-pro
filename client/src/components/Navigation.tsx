@@ -1,16 +1,24 @@
 import { useState, useEffect } from "react";
 import { Link, useLocation } from "wouter";
-import { Menu, Search, ShoppingBag, User, X } from "lucide-react";
+import { Menu, Search, ShoppingBag, User, X, Globe } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useCartStore } from "@/hooks/use-cart-store";
 import { useAuth } from "@/hooks/use-auth";
+import { useTranslation } from "react-i18next";
 import {
   Sheet,
   SheetContent,
   SheetTrigger,
 } from "@/components/ui/sheet";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 export function Navigation() {
+  const { t, i18n } = useTranslation();
   const [isScrolled, setIsScrolled] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [location] = useLocation();
@@ -33,12 +41,16 @@ export function Navigation() {
     : "bg-transparent text-white py-6";
 
   const navLinks = [
-    { href: "/collections/new-arrivals", label: "New Arrivals" },
-    { href: "/collections/women", label: "Women" },
-    { href: "/collections/men", label: "Men" },
-    { href: "/collections/accessories", label: "Accessories" },
-    { href: "/collections/gifts", label: "Gifts" },
+    { href: "/collections/new-arrivals", label: t('nav.newArrivals') },
+    { href: "/collections/women", label: t('nav.women') },
+    { href: "/collections/men", label: t('nav.men') },
+    { href: "/collections/accessories", label: t('nav.accessories') },
+    { href: "/collections/gifts", label: t('nav.gifts') },
   ];
+
+  const toggleLanguage = (lang: string) => {
+    i18n.changeLanguage(lang);
+  };
 
   return (
     <>
@@ -71,6 +83,10 @@ export function Navigation() {
                       </Link>
                     ))}
                   </nav>
+                  <div className="p-6 border-t flex gap-4">
+                    <button onClick={() => toggleLanguage('en')} className={`text-sm ${i18n.language === 'en' ? 'font-bold' : ''}`}>EN</button>
+                    <button onClick={() => toggleLanguage('fr')} className={`text-sm ${i18n.language === 'fr' ? 'font-bold' : ''}`}>FR</button>
+                  </div>
                 </div>
               </SheetContent>
             </Sheet>
@@ -109,6 +125,19 @@ export function Navigation() {
                 </Link>
               ))}
             </nav>
+
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button className="hidden lg:flex p-2 hover:opacity-70 transition-opacity items-center gap-1">
+                  <Globe className="h-4 w-4" />
+                  <span className="text-xs uppercase">{i18n.language}</span>
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onClick={() => toggleLanguage('en')}>English</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => toggleLanguage('fr')}>Français</DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
 
             <button className="p-2 hover:opacity-70 transition-opacity">
               <Search className="h-5 w-5" />

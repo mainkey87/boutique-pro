@@ -6,8 +6,10 @@ import { ProductCard } from "@/components/ProductCard";
 import { Navigation } from "@/components/Navigation";
 import { Footer } from "@/components/Footer";
 import { Button } from "@/components/ui/button";
+import { useTranslation } from "react-i18next";
 
 export default function Home() {
+  const { t } = useTranslation();
   const { data: featuredProducts } = useProducts(undefined, true);
   const { data: collections } = useCollections();
 
@@ -38,7 +40,7 @@ export default function Home() {
                 transition={{ duration: 0.8, delay: 0.2 }}
                 className="inline-block text-sm uppercase tracking-[0.3em] font-medium"
               >
-                Collection 2025
+                {t('hero.collection')}
               </motion.span>
               <motion.h1 
                 initial={{ opacity: 0, y: 30 }}
@@ -46,7 +48,7 @@ export default function Home() {
                 transition={{ duration: 0.8, delay: 0.4 }}
                 className="font-serif text-5xl md:text-7xl lg:text-8xl leading-tight"
               >
-                Eternal Elegance
+                {t('hero.title')}
               </motion.h1>
               <motion.div 
                 initial={{ opacity: 0, y: 20 }}
@@ -54,7 +56,7 @@ export default function Home() {
                 transition={{ duration: 0.8, delay: 0.6 }}
               >
               <Link href="/collections/all" className="inline-block bg-white text-black px-10 py-4 uppercase tracking-widest text-sm font-medium hover:bg-white/90 transition-colors duration-300">
-                Discover the Collection
+                {t('hero.cta')}
               </Link>
               </motion.div>
             </div>
@@ -65,9 +67,9 @@ export default function Home() {
         <section className="py-24 px-4 md:px-8">
           <div className="max-w-7xl mx-auto">
             <div className="text-center mb-16 space-y-4">
-              <h2 className="font-serif text-4xl md:text-5xl">The Collections</h2>
+              <h2 className="font-serif text-4xl md:text-5xl">{t('sections.collections')}</h2>
               <p className="text-muted-foreground max-w-2xl mx-auto">
-                Discover our meticulously curated selection of seasonal essentials.
+                {t('sections.collectionsDesc')}
               </p>
             </div>
 
@@ -90,7 +92,7 @@ export default function Home() {
                     <div className="absolute inset-0 flex flex-col items-center justify-center text-white">
                       <h3 className="font-serif text-3xl mb-4 italic">{collection.name}</h3>
                       <span className="text-xs uppercase tracking-widest border-b border-transparent group-hover:border-white transition-all pb-1">
-                        View Collection
+                        {t('sections.viewCollection')}
                       </span>
                     </div>
                   </motion.div>
@@ -111,12 +113,12 @@ export default function Home() {
             <div className="flex justify-between items-end mb-12">
               <div>
                 <span className="text-xs uppercase tracking-widest text-muted-foreground mb-2 block">
-                  Curated Selection
+                  {t('sections.curated')}
                 </span>
-                <h2 className="font-serif text-4xl">Featured Arrivals</h2>
+                <h2 className="font-serif text-4xl">{t('sections.featured')}</h2>
               </div>
               <Link href="/collections/new-arrivals" className="hidden md:flex items-center gap-2 text-sm uppercase tracking-widest hover:text-accent transition-colors group">
-                View All <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+                {t('sections.viewAll')} <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
               </Link>
             </div>
 
@@ -136,7 +138,7 @@ export default function Home() {
             
             <div className="mt-12 text-center md:hidden">
               <Button variant="outline" className="uppercase tracking-widest">
-                View All Products
+                {t('sections.viewAll')}
               </Button>
             </div>
           </div>
@@ -155,12 +157,12 @@ export default function Home() {
           </div>
           
           <div className="relative z-10 text-center text-white max-w-2xl px-6">
-            <h2 className="font-serif text-4xl md:text-6xl mb-6">The Art of Craftsmanship</h2>
+            <h2 className="font-serif text-4xl md:text-6xl mb-6">{t('sections.craftsmanship')}</h2>
             <p className="text-lg md:text-xl text-white/90 font-light leading-relaxed mb-8">
-              Every stitch tells a story. Our artisans dedicate decades to perfecting the techniques that define our legacy.
+              {t('sections.craftsmanshipDesc')}
             </p>
             <Button variant="outline" className="border-white text-white hover:bg-white hover:text-black uppercase tracking-widest">
-              Read Our Story
+              {t('sections.readStory')}
             </Button>
           </div>
         </section>
@@ -171,23 +173,23 @@ export default function Home() {
             <div className="grid grid-cols-1 md:grid-cols-3 gap-12 text-center divide-y md:divide-y-0 md:divide-x divide-border">
               <div className="px-4 py-8 md:py-0 space-y-4">
                 <Truck className="h-8 w-8 mx-auto text-foreground/80" />
-                <h3 className="font-serif text-xl">Complimentary Shipping</h3>
+                <h3 className="font-serif text-xl">{t('services.shipping')}</h3>
                 <p className="text-sm text-muted-foreground leading-relaxed">
-                  We offer complimentary express shipping and returns on all orders over $200.
+                  {t('services.shippingDesc')}
                 </p>
               </div>
               <div className="px-4 py-8 md:py-0 space-y-4">
                 <ShieldCheck className="h-8 w-8 mx-auto text-foreground/80" />
-                <h3 className="font-serif text-xl">Lifetime Warranty</h3>
+                <h3 className="font-serif text-xl">{t('services.warranty')}</h3>
                 <p className="text-sm text-muted-foreground leading-relaxed">
-                  Our products are crafted to last. We offer a lifetime warranty on craftsmanship.
+                  {t('services.warrantyDesc')}
                 </p>
               </div>
               <div className="px-4 py-8 md:py-0 space-y-4">
                 <Star className="h-8 w-8 mx-auto text-foreground/80" />
-                <h3 className="font-serif text-xl">Personal Styling</h3>
+                <h3 className="font-serif text-xl">{t('services.styling')}</h3>
                 <p className="text-sm text-muted-foreground leading-relaxed">
-                  Book a complimentary appointment with our expert stylists in-store or online.
+                  {t('services.stylingDesc')}
                 </p>
               </div>
             </div>
