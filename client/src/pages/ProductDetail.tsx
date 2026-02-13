@@ -5,7 +5,7 @@ import { Footer } from "@/components/Footer";
 import { useCartStore } from "@/hooks/use-cart-store";
 import { Button } from "@/components/ui/button";
 import { ProductCard } from "@/components/ProductCard";
-import { Loader2, Minus, Plus } from "lucide-react";
+import { Loader2, Minus, Plus, Star } from "lucide-react";
 import { useState } from "react";
 import { motion } from "framer-motion";
 
