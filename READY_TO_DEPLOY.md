@@ -24,10 +24,12 @@ Blocants actuels:
 - definir `RESEND_API_KEY` et `RESEND_FROM_EMAIL` chez l'hebergeur
 - configurer le webhook Stripe public vers `/api/stripe/webhook`
 - verifier que `APP_URL` pointe vers le vrai domaine public
+- renseigner `CORS_ALLOWED_ORIGINS` si le frontend public n'appelle pas l'API sur exactement la meme origine
 - aligner Google OAuth avec le domaine final
 - deployer Render avec `render.yaml` ou reprendre exactement ces commandes:
 	- build: `npm ci --include=dev && npm run build`
 	- start: `NODE_ENV=production npm start`
+	- health check: `/api/health`
 
 Un fichier `.env.example` est maintenant attendu comme modele de configuration locale et de deploiement.
 
@@ -51,4 +53,9 @@ Puis tester ce parcours complet:
 
 ## Note importante
 
-Les anciens textes qui parlaient d'un deploiement statique ou de fausses fonctions Netlify ne correspondent plus a l'application actuelle. Il faut deployer un environnement capable d'executer le backend Express avec acces a PostgreSQL et Stripe.
+Le deploiement cible du projet est desormais:
+
+- frontend via Cloudflare Worker
+- backend Express via Render
+
+Le worker Cloudflare doit recevoir `BACKEND_ORIGIN`, tandis que le backend Render doit recevoir les variables serveur classiques (`DATABASE_URL`, `SESSION_SECRET`, `APP_URL`, `BACKEND_URL`, `CORS_ALLOWED_ORIGINS`, `STRIPE_*`, `RESEND_*`, `GOOGLE_*`).

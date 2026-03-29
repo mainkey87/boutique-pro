@@ -10,6 +10,13 @@ import type { User } from "@shared/models/auth";
 import { forgotPasswordSchema, loginUserSchema, publicUserSchema, registerUserSchema, resetPasswordSchema } from "@shared/models/auth";
 import { customerProfileUpdateSchema } from "@shared/schema";
 import { appAuthStorage } from "./app-auth-storage";
+import {
+  getBackendUrl,
+  getFrontendUrl,
+  getGoogleOAuthConfig,
+  getSessionSecret,
+  isProductionEnvironment,
+} from "./config";
 import { isResendConfigured, sendPasswordResetEmail } from "./mail";
 
 declare module "express-session" {
@@ -57,45 +64,8 @@ function toPublicUser(user: User) {
   });
 }
 
-function getSessionSecret(): string {
-  return process.env.SESSION_SECRET || "development-session-secret-change-me";
-}
-
-function normalizeUrl(url: string | undefined): string | null {
-  const value = url?.trim();
-  if (!value) {
-    return null;
-  }
-
-  return value.replace(/\/$/, "");
-}
-
-function getFrontendUrl(): string {
-  return (process.env.APP_URL || "http://127.0.0.1:5000").replace(/\/$/, "");
-}
-
-function getBackendUrl(): string {
-  return normalizeUrl(process.env.BACKEND_URL) ?? getFrontendUrl();
-}
-
-function getGoogleOAuthConfig(): { clientId: string; clientSecret: string } | null {
-  const clientId = process.env.GOOGLE_CLIENT_ID?.trim();
-  const clientSecret = process.env.GOOGLE_CLIENT_SECRET?.trim();
-
-  if (!clientId && !clientSecret) {
-    return null;
-  }
-
-  if (!clientId || !clientSecret) {
-    console.warn("[auth] Google OAuth is partially configured and will be disabled until both GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET are set.");
-    return null;
-  }
-
-  return { clientId, clientSecret };
-}
-
 function isDevelopmentLikeEnvironment(): boolean {
-  return process.env.NODE_ENV !== "production";
+  return !isProductionEnvironment();
 }
 
 export async function setupAuth(app: Express) {
@@ -118,7 +88,7 @@ export async function setupAuth(app: Express) {
       store: sessionStore,
       cookie: {
         httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
+        secure: isProductionEnvironment(),
         sameSite: "lax",
         maxAge: 1000 * 60 * 60 * 24 * 7,
       },

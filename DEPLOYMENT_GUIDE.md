@@ -31,6 +31,7 @@ Copier `.env.example` vers `.env` puis renseigner les vraies valeurs.
 - `SESSION_SECRET`
 - `APP_URL`
 - `BACKEND_URL`
+- `CORS_ALLOWED_ORIGINS` (recommande si frontend et backend ont des origines publiques differentes)
 - `VITE_API_BASE_URL`
 - `STRIPE_SECRET_KEY`
 - `STRIPE_WEBHOOK_SECRET`
@@ -43,6 +44,7 @@ Points importants:
 
 - `APP_URL` doit correspondre exactement a l'URL publique du frontend, utilisee par le navigateur.
 - `BACKEND_URL` doit correspondre a l'URL publique du backend Express, par exemple `https://send.nixyah.com`.
+- `CORS_ALLOWED_ORIGINS` doit lister les origines frontend autorisees, separees par des virgules, par exemple `https://nixyah.com,https://www.nixyah.com`.
 - `VITE_API_BASE_URL` doit pointer vers le backend public et doit generalement avoir la meme valeur que `BACKEND_URL`.
 - `STRIPE_WEBHOOK_SECRET` est obligatoire si tu veux que les commandes passent de `pending_payment` a `paid` automatiquement.
 - `STRIPE_WEBHOOK_SECRET` doit contenir la cle Stripe `whsec_...`, jamais l'URL du webhook.
@@ -116,7 +118,10 @@ Recuperer ensuite le `whsec_...` fourni par Stripe CLI et le placer dans `STRIPE
 
 ## Deploiement
 
-Le projet depend d'un backend Express et d'une base PostgreSQL. Un deploiement purement statique ou base uniquement sur de fausses Netlify Functions ne correspond plus a l'etat reel de l'application.
+Le projet repose sur deux briques distinctes:
+
+- un frontend statique construit par Vite et servi via Cloudflare Worker
+- un backend Express deploye separement sur Render avec acces PostgreSQL, Stripe et Resend
 
 ### Render
 
@@ -126,7 +131,7 @@ Parametres attendus pour le service Web:
 
 - Build Command: `npm ci --include=dev && npm run build`
 - Start Command: `NODE_ENV=production npm start`
-- Health Check Path: `/api/products`
+- Health Check Path: `/api/health`
 - Runtime: `Node 20`
 
 Pourquoi cette config:
@@ -140,9 +145,35 @@ Avant de mettre en ligne:
 1. configurer toutes les variables d'environnement cote hebergeur
 2. renseigner l'URL publique finale du frontend dans `APP_URL`
 3. renseigner l'URL publique du backend dans `BACKEND_URL` et `VITE_API_BASE_URL`
-4. configurer Google OAuth avec le callback backend `${BACKEND_URL}/api/auth/google/callback`
-5. declarer le webhook Stripe public sur `${BACKEND_URL}/api/stripe/webhook`
-6. remplacer l'email legal placeholder dans `client/src/lib/legal-profile.ts`
+4. renseigner `CORS_ALLOWED_ORIGINS` avec le ou les domaines frontend publics si l'API tourne sur un domaine distinct
+5. configurer Google OAuth avec le callback backend `${BACKEND_URL}/api/auth/google/callback`
+6. declarer le webhook Stripe public sur `${BACKEND_URL}/api/stripe/webhook`
+7. remplacer l'email legal placeholder dans `client/src/lib/legal-profile.ts`
+
+### Cloudflare Worker
+
+Le fichier `wrangler.toml` sert le frontend compile depuis `dist/public` et proxyfie les appels `/api/*` vers le backend Render defini par `BACKEND_ORIGIN`.
+
+Variables et parametres utiles cote Cloudflare:
+
+- `BACKEND_ORIGIN`: origine publique du backend Render, par exemple `https://ma-boutique.onrender.com`
+- routes Cloudflare configurees dans `wrangler.toml`
+- assets statiques servis depuis `./dist/public`
+
+Commandes utiles:
+
+```bash
+npm run build
+wrangler secret put BACKEND_ORIGIN
+wrangler deploy
+```
+
+Points d'attention:
+
+- `BACKEND_ORIGIN` est utilise uniquement par le worker Cloudflare pour relayer `/api/*`
+- `BACKEND_URL` et `VITE_API_BASE_URL` doivent rester l'URL publique de l'API que le navigateur et le serveur utilisent
+- si le worker sert `https://nixyah.com`, alors `APP_URL` doit valoir `https://nixyah.com`
+- le backend doit autoriser l'origine frontend via `CORS_ALLOWED_ORIGINS`
 
 ## API principales
 

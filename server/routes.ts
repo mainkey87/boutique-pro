@@ -3,6 +3,7 @@ import { createServer, type Server } from "http";
 import Stripe from "stripe";
 import { storage } from "./storage";
 import { appAuthStorage } from "./app-auth-storage";
+import { getAssetBaseUrl, getFrontendUrl } from "./config";
 import { getAuthenticatedUser, requireAuthenticated } from "./auth";
 import { api } from "@shared/routes";
 import { getBasePriceUSD, getDiscountAmountEUR, getDiscountedPriceEUR, getDiscountedUnitAmountCents, getOriginalPriceEUR, PROMO_PERCENT } from "@shared/pricing";
@@ -12,29 +13,6 @@ const stripe = process.env.STRIPE_SECRET_KEY
   ? new Stripe(process.env.STRIPE_SECRET_KEY)
   : null;
 const stripeWebhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
-
-function normalizeUrl(url: string | undefined): string | null {
-  const value = url?.trim();
-  if (!value) {
-    return null;
-  }
-
-  return value.replace(/\/$/, "");
-}
-
-function getFrontendUrl(host: string | undefined, protocol = "http"): string {
-  if (process.env.APP_URL) {
-    return process.env.APP_URL.replace(/\/$/, "");
-  }
-  if (!host) {
-    return "http://localhost:5000";
-  }
-  return `${protocol}://${host}`;
-}
-
-function getAssetBaseUrl(host: string | undefined, protocol = "http"): string {
-  return normalizeUrl(process.env.BACKEND_URL) ?? getFrontendUrl(host, protocol);
-}
 
 function toAbsoluteImageUrl(image: string, baseUrl: string): string | undefined {
   if (/^https?:\/\//i.test(image)) {

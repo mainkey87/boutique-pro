@@ -1,6 +1,13 @@
 import "dotenv/config";
 import express, { type Request, Response, NextFunction } from "express";
 import { setupAuth } from "./auth";
+import {
+  getAllowedOrigins,
+  getConfigurationWarnings,
+  getHealthSnapshot,
+  hasConfiguredValue,
+  normalizeUrl,
+} from "./config";
 import { registerRoutes } from "./routes";
 import { serveStatic } from "./static";
 import { createServer } from "http";
@@ -49,101 +56,9 @@ export function log(message: string, source = "express") {
   console.log(`${formattedTime} [${source}] ${message}`);
 }
 
-function hasConfiguredValue(value: string | undefined): boolean {
-  return Boolean(value?.trim());
-}
-
-function usesDefaultSessionSecret(): boolean {
-  return !hasConfiguredValue(process.env.SESSION_SECRET) || process.env.SESSION_SECRET === "development-session-secret-change-me";
-}
-
-function normalizeUrl(value: string | undefined): string | null {
-  const trimmed = value?.trim();
-  if (!trimmed) {
-    return null;
-  }
-
-  return trimmed.replace(/\/$/, "");
-}
-
-function getAllowedOrigins(): string[] {
-  const origins = new Set<string>();
-  const frontendUrl = normalizeUrl(process.env.APP_URL);
-
-  if (frontendUrl) {
-    origins.add(frontendUrl);
-  }
-
-  if (process.env.NODE_ENV !== "production") {
-    origins.add("http://localhost:5173");
-    origins.add("http://127.0.0.1:5173");
-    origins.add("http://localhost:5000");
-    origins.add("http://127.0.0.1:5000");
-  }
-
-  return Array.from(origins);
-}
-
-function logConfigurationWarnings() {
-  if (process.env.STRIPE_SECRET_KEY && !process.env.STRIPE_WEBHOOK_SECRET) {
-    log(
-      "STRIPE_WEBHOOK_SECRET is missing. Stripe checkout can open, but orders may remain pending_payment and paid-order testimonials will stay blocked until the webhook is configured.",
-      "config",
-    );
-  }
-
-  if (process.env.STRIPE_WEBHOOK_SECRET && !/^whsec_/i.test(process.env.STRIPE_WEBHOOK_SECRET)) {
-    log(
-      "STRIPE_WEBHOOK_SECRET does not look valid. Use the Stripe webhook signing secret that starts with whsec_, not the webhook URL.",
-      "config",
-    );
-  }
-
-  if (process.env.NODE_ENV === "production" && (!process.env.RESEND_API_KEY || !process.env.RESEND_FROM_EMAIL)) {
-    log(
-      "Resend is not fully configured. Set RESEND_API_KEY and RESEND_FROM_EMAIL to enable password reset emails in production.",
-      "config",
-    );
-  }
-
-  if (process.env.NODE_ENV === "production") {
-    const hasGoogleClientId = hasConfiguredValue(process.env.GOOGLE_CLIENT_ID);
-    const hasGoogleClientSecret = hasConfiguredValue(process.env.GOOGLE_CLIENT_SECRET);
-
-    if (hasGoogleClientId !== hasGoogleClientSecret) {
-      log(
-        "Google OAuth is partially configured. Set both GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET, or remove both to disable Google login.",
-        "config",
-      );
-    }
-
-    if (usesDefaultSessionSecret()) {
-      log(
-        "SESSION_SECRET is missing or still using the development fallback. Set a strong random value before going live.",
-        "config",
-      );
-    }
-
-    if (!process.env.APP_URL) {
-      log(
-        "APP_URL is missing in production. Frontend redirects and password reset URLs may be incorrect.",
-        "config",
-      );
-    } else if (/localhost|127\.0\.0\.1/i.test(process.env.APP_URL)) {
-      log(
-        `APP_URL is set to ${process.env.APP_URL}. Replace it with the public production URL before going live.`,
-        "config",
-      );
-    }
-
-    if (!process.env.BACKEND_URL) {
-      log(
-        "BACKEND_URL is missing in production. Use it when the API is hosted on a dedicated domain like https://send.nixyah.com.",
-        "config",
-      );
-    }
-  }
-}
+app.get("/api/health", (_req, res) => {
+  res.json(getHealthSnapshot());
+});
 
 app.use((req, res, next) => {
   const requestOrigin = normalizeUrl(req.get("origin"));
@@ -190,7 +105,9 @@ app.use((req, res, next) => {
 });
 
 (async () => {
-  logConfigurationWarnings();
+  for (const warning of getConfigurationWarnings()) {
+    log(warning, "config");
+  }
 
   log(`GOOGLE_CLIENT_ID: ${hasConfiguredValue(process.env.GOOGLE_CLIENT_ID) ? '[set]' : '[undefined]'}`);
   log(`GOOGLE_CLIENT_SECRET: ${hasConfiguredValue(process.env.GOOGLE_CLIENT_SECRET) ? '[set]' : '[undefined]'}`);
