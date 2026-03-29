@@ -113,6 +113,23 @@ Recuperer ensuite le `whsec_...` fourni par Stripe CLI et le placer dans `STRIPE
 
 Le projet depend d'un backend Express et d'une base PostgreSQL. Un deploiement purement statique ou base uniquement sur de fausses Netlify Functions ne correspond plus a l'etat reel de l'application.
 
+### Render
+
+Le depot inclut maintenant un fichier `render.yaml` pour eviter une mauvaise detection des commandes par Render.
+
+Parametres attendus pour le service Web:
+
+- Build Command: `npm ci --include=dev && npm run build`
+- Start Command: `NODE_ENV=production npm start`
+- Health Check Path: `/`
+- Runtime: `Node 20`
+
+Pourquoi cette config:
+
+- le build depend de `tsx`, `vite` et `esbuild`, qui sont en `devDependencies`
+- si Render installe uniquement les dependances de production pendant le build, `npm run build` echoue
+- le start force `NODE_ENV=production` pour servir `dist/public` et ne pas tenter de lancer Vite cote serveur
+
 Avant de mettre en ligne:
 
 1. configurer toutes les variables d'environnement cote hebergeur

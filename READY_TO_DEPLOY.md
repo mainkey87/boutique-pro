@@ -25,6 +25,9 @@ Blocants actuels:
 - configurer le webhook Stripe public vers `/api/stripe/webhook`
 - verifier que `APP_URL` pointe vers le vrai domaine public
 - aligner Google OAuth avec le domaine final
+- deployer Render avec `render.yaml` ou reprendre exactement ces commandes:
+	- build: `npm ci --include=dev && npm run build`
+	- start: `NODE_ENV=production npm start`
 
 ## Verification minimale
 
