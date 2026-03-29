@@ -1,10 +1,26 @@
+import "dotenv/config";
 import express, { type Request, Response, NextFunction } from "express";
+import { setupAuth } from "./auth";
 import { registerRoutes } from "./routes";
 import { serveStatic } from "./static";
 import { createServer } from "http";
+import path from "path";
 
 const app = express();
 const httpServer = createServer(app);
+
+// Serve favicon
+const faviconPath = path.join(process.cwd(), "client", "public", "favicon.png");
+app.get("/favicon.png", (req, res) => {
+  res.sendFile(faviconPath, (err) => {
+    if (err) {
+      res.status(404).send('Not found');
+    }
+  });
+});
+app.get("/favicon.ico", (req, res) => {
+  res.status(404).send('Not found');
+});
 
 declare module "http" {
   interface IncomingMessage {
@@ -31,6 +47,36 @@ export function log(message: string, source = "express") {
   });
 
   console.log(`${formattedTime} [${source}] ${message}`);
+}
+
+function logConfigurationWarnings() {
+  if (process.env.STRIPE_SECRET_KEY && !process.env.STRIPE_WEBHOOK_SECRET) {
+    log(
+      "STRIPE_WEBHOOK_SECRET is missing. Stripe checkout can open, but orders may remain pending_payment and paid-order testimonials will stay blocked until the webhook is configured.",
+      "config",
+    );
+  }
+
+  if (process.env.NODE_ENV === "production" && (!process.env.RESEND_API_KEY || !process.env.RESEND_FROM_EMAIL)) {
+    log(
+      "Resend is not fully configured. Set RESEND_API_KEY and RESEND_FROM_EMAIL to enable password reset emails in production.",
+      "config",
+    );
+  }
+
+  if (process.env.NODE_ENV === "production") {
+    if (!process.env.APP_URL) {
+      log(
+        "APP_URL is missing in production. Stripe redirects and absolute URLs may be incorrect.",
+        "config",
+      );
+    } else if (/localhost|127\.0\.0\.1/i.test(process.env.APP_URL)) {
+      log(
+        `APP_URL is set to ${process.env.APP_URL}. Replace it with the public production URL before going live.`,
+        "config",
+      );
+    }
+  }
 }
 
 app.use((req, res, next) => {
@@ -60,6 +106,15 @@ app.use((req, res, next) => {
 });
 
 (async () => {
+  logConfigurationWarnings();
+
+  // DEBUG: Log Google OAuth env vars at startup
+  log(`GOOGLE_CLIENT_ID: ${process.env.GOOGLE_CLIENT_ID ? '[set]' : '[undefined]'}`);
+  log(`GOOGLE_CLIENT_SECRET: ${process.env.GOOGLE_CLIENT_SECRET ? '[set]' : '[undefined]'}`);
+  // Optionally, log the actual values if needed (remove in production for security)
+  // log(`GOOGLE_CLIENT_ID value: ${process.env.GOOGLE_CLIENT_ID}`);
+  // log(`GOOGLE_CLIENT_SECRET value: ${process.env.GOOGLE_CLIENT_SECRET}`);
+  await setupAuth(app);
   await registerRoutes(httpServer, app);
 
   app.use((err: any, _req: Request, res: Response, next: NextFunction) => {

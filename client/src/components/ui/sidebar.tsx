@@ -6,6 +6,7 @@ import { cva, VariantProps } from "class-variance-authority"
 import { PanelLeftIcon } from "lucide-react"
 
 import { useIsMobile } from "@/hooks/use-mobile"
+import { canUseCookieCategory, removeManagedCookie, setManagedCookie } from "@/lib/cookie-consent"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -82,8 +83,11 @@ function SidebarProvider({
         _setOpen(openState)
       }
 
-      // This sets the cookie to keep the sidebar state.
-      document.cookie = `${SIDEBAR_COOKIE_NAME}=${openState}; path=/; max-age=${SIDEBAR_COOKIE_MAX_AGE}`
+      if (canUseCookieCategory("preferences")) {
+        setManagedCookie(SIDEBAR_COOKIE_NAME, String(openState), SIDEBAR_COOKIE_MAX_AGE)
+      } else {
+        removeManagedCookie(SIDEBAR_COOKIE_NAME)
+      }
     },
     [setOpenProp, open]
   )
@@ -108,6 +112,17 @@ function SidebarProvider({
     window.addEventListener("keydown", handleKeyDown)
     return () => window.removeEventListener("keydown", handleKeyDown)
   }, [toggleSidebar])
+
+  React.useEffect(() => {
+    const handleConsentChange = () => {
+      if (!canUseCookieCategory("preferences")) {
+        removeManagedCookie(SIDEBAR_COOKIE_NAME)
+      }
+    }
+
+    window.addEventListener("cookie-consent-updated", handleConsentChange)
+    return () => window.removeEventListener("cookie-consent-updated", handleConsentChange)
+  }, [])
 
   // We add a state so that we can do data-state="expanded" or "collapsed".
   // This makes it easier to style the sidebar with Tailwind classes.

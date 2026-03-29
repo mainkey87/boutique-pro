@@ -1,0 +1,13 @@
+node_modules
+/.cache
+/dist
+.DS_Store
+*.log
+.env
+.env.local
+.env.*.local
+.git
+.gitignore
+.prettierignore
+replit_integrations
+migration

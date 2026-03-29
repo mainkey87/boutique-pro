@@ -1,6 +1,5 @@
 import { db } from "./db";
-import { products, collections, type Product, type InsertProduct, type Collection, type InsertCollection } from "@shared/schema";
-import { eq } from "drizzle-orm";
+import { type Product, type InsertProduct, type Collection, type InsertCollection } from "@shared/schema";
 
 export interface IStorage {
   getProducts(category?: string, isFeatured?: boolean): Promise<Product[]>;
@@ -11,43 +10,94 @@ export interface IStorage {
   createCollection(collection: InsertCollection): Promise<Collection>;
 }
 
-export class DatabaseStorage implements IStorage {
+// In-memory storage for development without database
+class MemoryStorage implements IStorage {
+  private productMap = new Map<number, Product>();
+  private collectionMap = new Map<string, Collection>();
+  private productIdCounter = 1;
+  private collectionIdCounter = 1;
+
   async getProducts(category?: string, isFeatured?: boolean): Promise<Product[]> {
-    const query = db.select().from(products);
+    let results = Array.from(this.productMap.values());
     if (category) {
-      // @ts-ignore - simple filter
-      query.where(eq(products.category, category));
+      results = results.filter(p => p.category === category);
     }
     if (isFeatured !== undefined) {
-      // @ts-ignore
-      query.where(eq(products.isFeatured, isFeatured));
+      results = results.filter(p => p.isFeatured === isFeatured);
     }
-    return await query;
+    return results;
   }
 
   async getProduct(id: number): Promise<Product | undefined> {
-    const [product] = await db.select().from(products).where(eq(products.id, id));
-    return product;
+    return this.productMap.get(id);
   }
 
   async getCollections(): Promise<Collection[]> {
-    return await db.select().from(collections);
+    return Array.from(this.collectionMap.values());
   }
 
   async getCollection(slug: string): Promise<Collection | undefined> {
-    const [collection] = await db.select().from(collections).where(eq(collections.slug, slug));
-    return collection;
+    return this.collectionMap.get(slug);
   }
 
   async createProduct(insertProduct: InsertProduct): Promise<Product> {
-    const [product] = await db.insert(products).values(insertProduct).returning();
+    const id = this.productIdCounter++;
+    const product: Product = {
+      id,
+      name: insertProduct.name,
+      description: insertProduct.description,
+      price: insertProduct.price,
+      category: insertProduct.category,
+      image: insertProduct.image,
+      extraImages: insertProduct.extraImages ?? null,
+      isFeatured: insertProduct.isFeatured ?? false,
+      stock: insertProduct.stock ?? 0,
+    };
+    this.productMap.set(id, product);
     return product;
   }
 
   async createCollection(insertCollection: InsertCollection): Promise<Collection> {
-    const [collection] = await db.insert(collections).values(insertCollection).returning();
+    const id = this.collectionIdCounter++;
+    const collection: Collection = {
+      id,
+      name: insertCollection.name,
+      slug: insertCollection.slug,
+      description: insertCollection.description,
+      image: insertCollection.image,
+    };
+    this.collectionMap.set(insertCollection.slug, collection);
     return collection;
   }
 }
 
-export const storage = new DatabaseStorage();
+// Use in-memory storage (database can be added later)
+class HybridStorage implements IStorage {
+  private memoryStorage = new MemoryStorage();
+
+  async getProducts(category?: string, isFeatured?: boolean): Promise<Product[]> {
+    return this.memoryStorage.getProducts(category, isFeatured);
+  }
+
+  async getProduct(id: number): Promise<Product | undefined> {
+    return this.memoryStorage.getProduct(id);
+  }
+
+  async getCollections(): Promise<Collection[]> {
+    return this.memoryStorage.getCollections();
+  }
+
+  async getCollection(slug: string): Promise<Collection | undefined> {
+    return this.memoryStorage.getCollection(slug);
+  }
+
+  async createProduct(product: InsertProduct): Promise<Product> {
+    return this.memoryStorage.createProduct(product);
+  }
+
+  async createCollection(collection: InsertCollection): Promise<Collection> {
+    return this.memoryStorage.createCollection(collection);
+  }
+}
+
+export const storage = new HybridStorage();

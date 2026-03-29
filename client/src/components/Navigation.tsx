@@ -1,10 +1,15 @@
-import { useState, useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { Menu, Search, ShoppingBag, User, X, Globe } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useCartStore } from "@/hooks/use-cart-store";
 import { useAuth } from "@/hooks/use-auth";
+import { useCustomerProfile } from "@/hooks/use-customer-profile";
+import { getPricingSummary } from "@shared/pricing";
 import { useTranslation } from "react-i18next";
+import { useCurrencyStore } from "@/hooks/use-currency";
+import { useToast } from "@/hooks/use-toast";
+import { startStripeCheckout } from "@/lib/checkout";
 import {
   Sheet,
   SheetContent,
@@ -19,26 +24,24 @@ import {
 
 export function Navigation() {
   const { t, i18n } = useTranslation();
-  const [isScrolled, setIsScrolled] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-  const [location] = useLocation();
+  const [, setLocation] = useLocation();
   const { items, toggleCart } = useCartStore();
   const { user } = useAuth();
+  const { currency } = useCurrencyStore();
   
   const cartCount = items.reduce((acc, item) => acc + item.quantity, 0);
 
   useEffect(() => {
-    const handleScroll = () => {
-      setIsScrolled(window.scrollY > 50);
-    };
-    window.addEventListener("scroll", handleScroll);
-    return () => window.removeEventListener("scroll", handleScroll);
+    return () => undefined;
   }, []);
 
-  const isHome = location === "/";
-  const headerClass = isScrolled || !isHome
-    ? "bg-background/95 backdrop-blur-md text-foreground shadow-sm py-4"
-    : "bg-transparent text-white py-6";
+  // Header simple et toujours visible (comme avant)
+  const headerClass = "bg-background text-foreground shadow-sm py-4";
+
+  const logoClass = "font-serif text-2xl lg:text-3xl font-bold tracking-widest cursor-pointer";
+
+  const navLinkClass = "text-sm font-medium tracking-wide hover:text-accent transition-colors uppercase";
 
   const navLinks = [
     { href: "/collections/new-arrivals", label: t('nav.newArrivals') },
@@ -46,6 +49,7 @@ export function Navigation() {
     { href: "/collections/men", label: t('nav.men') },
     { href: "/collections/accessories", label: t('nav.accessories') },
     { href: "/collections/gifts", label: t('nav.gifts') },
+    { href: "/testimonials", label: "Avis clients" },
   ];
 
   const toggleLanguage = (lang: string) => {
@@ -57,78 +61,88 @@ export function Navigation() {
       <header 
         className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${headerClass}`}
       >
-        <div className="container mx-auto px-6 flex items-center justify-between">
-          {/* Mobile Menu Trigger */}
-          <div className="lg:hidden">
-            <Sheet open={isMobileMenuOpen} onOpenChange={setIsMobileMenuOpen}>
-              <SheetTrigger asChild>
-                <button className="p-2 hover:opacity-70 transition-opacity">
-                  <Menu className="h-6 w-6" />
-                </button>
-              </SheetTrigger>
-              <SheetContent side="left" className="w-[300px] bg-background p-0">
-                <div className="flex flex-col h-full">
-                  <div className="p-6 border-b">
-                    <span className="font-serif text-2xl font-bold">LUXE</span>
-                  </div>
-                  <nav className="flex-1 overflow-y-auto p-6 space-y-6">
-                    {navLinks.map((link) => (
-                      <Link 
-                        key={link.href} 
-                        href={link.href}
-                        className="block text-lg font-medium hover:text-accent transition-colors"
-                        onClick={() => setIsMobileMenuOpen(false)}
-                      >
-                        {link.label}
+        <div className="container mx-auto px-4 sm:px-6 flex items-center justify-between h-16">
+          {/* Mobile/Desktop Left Section */}
+          <div className="flex items-center gap-4 lg:gap-8">
+            {/* Mobile Menu Trigger */}
+            <div className="lg:hidden">
+              <Sheet open={isMobileMenuOpen} onOpenChange={setIsMobileMenuOpen}>
+                <SheetTrigger asChild>
+                  <button className="p-2 hover:opacity-70 transition-opacity">
+                    <Menu className="h-6 w-6" />
+                  </button>
+                </SheetTrigger>
+                <SheetContent side="left" className="w-[300px] bg-background p-0">
+                  <div className="flex flex-col h-full">
+                    <div className="p-6 border-b">
+                      <Link href="/">
+                        <span className="font-serif text-2xl font-bold text-foreground">LUXE</span>
                       </Link>
-                    ))}
-                  </nav>
-                  <div className="p-6 border-t flex gap-4">
-                    <button onClick={() => toggleLanguage('en')} className={`text-sm ${i18n.language === 'en' ? 'font-bold' : ''}`}>EN</button>
-                    <button onClick={() => toggleLanguage('fr')} className={`text-sm ${i18n.language === 'fr' ? 'font-bold' : ''}`}>FR</button>
+                    </div>
+                    <nav className="flex-1 overflow-y-auto p-6 space-y-6">
+                      {navLinks.map((link) => (
+                        <Link 
+                          key={link.href} 
+                          href={link.href}
+                          className="block text-lg font-medium hover:text-accent transition-colors"
+                          onClick={() => setIsMobileMenuOpen(false)}
+                        >
+                          {link.label}
+                        </Link>
+                      ))}
+                    </nav>
+                    <div className="p-6 border-t space-y-4">
+                      <div className="flex gap-4">
+                        <button onClick={() => toggleLanguage('en')} className={`text-sm ${i18n.language === 'en' ? 'font-bold' : ''}`}>EN</button>
+                        <button onClick={() => toggleLanguage('fr')} className={`text-sm ${i18n.language === 'fr' ? 'font-bold' : ''}`}>FR</button>
+                      </div>
+                      <p className="text-xs uppercase tracking-[0.2em] text-muted-foreground">Prix affiches en {currency}</p>
+                    </div>
                   </div>
-                </div>
-              </SheetContent>
-            </Sheet>
+                </SheetContent>
+              </Sheet>
+            </div>
+
+            {/* Logo */}
+            <Link href="/" className="flex-shrink-0">
+              <span className={logoClass}>
+                LUXE
+              </span>
+            </Link>
+
+            {/* Desktop Navigation Left — Nouveautés | Femme | Homme côte à côte */}
+            <nav className="hidden lg:flex items-center space-x-8 ml-8">
+              {navLinks.slice(0, 3).map((link) => (
+                <Link 
+                  key={link.href} 
+                  href={link.href}
+                  className={navLinkClass}
+                >
+                  {link.label}
+                </Link>
+              ))}
+            </nav>
           </div>
 
-          {/* Desktop Navigation */}
-          <nav className="hidden lg:flex items-center space-x-8">
-            {navLinks.slice(0, 3).map((link) => (
+          {/* Center Navigation (Hidden on mobile) */}
+          <nav className="hidden lg:flex items-center space-x-6 xl:space-x-8">
+            {navLinks.slice(3).map((link) => (
               <Link 
                 key={link.href} 
                 href={link.href}
-                className="text-sm font-medium tracking-wide hover:text-accent transition-colors uppercase"
+                className={navLinkClass}
               >
                 {link.label}
               </Link>
             ))}
           </nav>
 
-          {/* Logo */}
-          <Link href="/" className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
-            <span className="font-serif text-3xl font-bold tracking-widest cursor-pointer">
-              LUXE
-            </span>
-          </Link>
-
           {/* Right Actions */}
-          <div className="flex items-center space-x-6">
-            <nav className="hidden lg:flex items-center space-x-8 mr-8">
-              {navLinks.slice(3).map((link) => (
-                <Link 
-                  key={link.href} 
-                  href={link.href}
-                  className="text-sm font-medium tracking-wide hover:text-accent transition-colors uppercase"
-                >
-                  {link.label}
-                </Link>
-              ))}
-            </nav>
-
+          <div className="flex items-center space-x-3 sm:space-x-6">
+            {/* Language Selector */}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <button className="hidden lg:flex p-2 hover:opacity-70 transition-opacity items-center gap-1">
+                <button className="hidden sm:flex p-2 hover:opacity-70 transition-opacity items-center gap-1">
                   <Globe className="h-4 w-4" />
                   <span className="text-xs uppercase">{i18n.language}</span>
                 </button>
@@ -139,14 +153,21 @@ export function Navigation() {
               </DropdownMenuContent>
             </DropdownMenu>
 
-            <button className="p-2 hover:opacity-70 transition-opacity">
+            {/* Search */}
+            <button className="p-2 hover:opacity-70 transition-opacity hidden sm:block">
               <Search className="h-5 w-5" />
             </button>
             
-            <Link href={user ? "/account" : "/api/login"} className="p-2 hover:opacity-70 transition-opacity">
+            {/* User Account */}
+            <button
+              onClick={() => setLocation("/account")}
+              className="p-2 hover:opacity-70 transition-opacity"
+              aria-label={user ? "Mon compte" : "Connexion"}
+            >
               <User className="h-5 w-5" />
-            </Link>
+            </button>
             
+            {/* Shopping Cart */}
             <button 
               className="p-2 hover:opacity-70 transition-opacity relative"
               onClick={toggleCart}
@@ -168,7 +189,47 @@ export function Navigation() {
 }
 
 function CartDrawer() {
-  const { isOpen, toggleCart, items, removeItem, total } = useCartStore();
+  const { isOpen, toggleCart, items, removeItem, total, originalTotal } = useCartStore();
+  const { format } = useCurrencyStore();
+  const { isAuthenticated } = useAuth();
+  const { isComplete: hasShippingProfile } = useCustomerProfile(isAuthenticated);
+  const { toast } = useToast();
+  const [, setLocation] = useLocation();
+  const discountedTotal = total();
+  const originalSubtotal = originalTotal();
+  const discountValue = Math.max(0, originalSubtotal - discountedTotal);
+
+  const handleCheckout = async () => {
+    if (!isAuthenticated) {
+      toast({
+        title: "Connexion requise",
+        description: "Vous devez creer un compte ou vous connecter avant de payer.",
+      });
+      toggleCart();
+      setLocation("/account");
+      return;
+    }
+
+    if (!hasShippingProfile) {
+      toast({
+        title: "Adresse requise",
+        description: "Renseignez votre telephone et votre adresse de livraison avant de passer a Stripe.",
+      });
+      toggleCart();
+      setLocation("/account");
+      return;
+    }
+
+    try {
+      await startStripeCheckout(items.map((item) => ({ id: item.id, quantity: item.quantity })));
+    } catch (error) {
+      toast({
+        variant: "destructive",
+        title: "Paiement indisponible",
+        description: error instanceof Error ? error.message : "Impossible d'ouvrir Stripe pour le moment.",
+      });
+    }
+  };
 
   return (
     <AnimatePresence>
@@ -232,7 +293,12 @@ function CartDrawer() {
                       </div>
                       <div className="flex justify-between items-end">
                         <span className="text-sm">Qty: {item.quantity}</span>
-                        <span className="font-medium">${Number(item.price).toFixed(2)}</span>
+                        <div className="text-right">
+                          <div className="text-xs text-muted-foreground line-through">
+                            {format(getPricingSummary(item.price).originalEur)}
+                          </div>
+                          <span className="font-medium">{format(getPricingSummary(item.price).discountedEur)}</span>
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -242,15 +308,29 @@ function CartDrawer() {
 
             {items.length > 0 && (
               <div className="p-6 border-t bg-secondary/30 space-y-4">
+                <div className="flex justify-between text-sm text-muted-foreground">
+                  <span>Avant remise</span>
+                  <span className="line-through">{format(originalSubtotal)}</span>
+                </div>
+                <div className="flex justify-between text-sm text-muted-foreground">
+                  <span>Promotion -10%</span>
+                  <span>-{format(discountValue)}</span>
+                </div>
                 <div className="flex justify-between text-lg font-serif font-medium">
-                  <span>Subtotal</span>
-                  <span>${total().toFixed(2)}</span>
+                  <span>Sous-total</span>
+                  <span>{format(discountedTotal)}</span>
                 </div>
                 <p className="text-xs text-muted-foreground text-center">
-                  Shipping and taxes calculated at checkout.
+                  Livraison et taxes calculees a la commande. Prix affiches en euros.
                 </p>
-                <button className="w-full bg-primary text-primary-foreground py-4 hover:bg-primary/90 transition-colors uppercase tracking-widest text-sm font-medium">
-                  Checkout
+                <p className="text-xs text-muted-foreground text-center leading-relaxed">
+                  En payant, vous acceptez nos <Link href="/legal/terms" className="underline underline-offset-4">conditions d'utilisation et de vente</Link>, notre <Link href="/legal/refund-policy" className="underline underline-offset-4">politique de remboursement</Link> et notre <Link href="/legal/privacy-cookies" className="underline underline-offset-4">politique de confidentialite et cookies</Link>.
+                </p>
+                <button
+                  onClick={handleCheckout}
+                  className="w-full bg-primary text-primary-foreground py-4 hover:bg-primary/90 transition-colors uppercase tracking-widest text-sm font-medium"
+                >
+                  Payer avec Stripe
                 </button>
               </div>
             )}
