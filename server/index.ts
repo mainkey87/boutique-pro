@@ -49,6 +49,10 @@ export function log(message: string, source = "express") {
   console.log(`${formattedTime} [${source}] ${message}`);
 }
 
+function hasConfiguredValue(value: string | undefined): boolean {
+  return Boolean(value?.trim());
+}
+
 function logConfigurationWarnings() {
   if (process.env.STRIPE_SECRET_KEY && !process.env.STRIPE_WEBHOOK_SECRET) {
     log(
@@ -65,6 +69,16 @@ function logConfigurationWarnings() {
   }
 
   if (process.env.NODE_ENV === "production") {
+    const hasGoogleClientId = hasConfiguredValue(process.env.GOOGLE_CLIENT_ID);
+    const hasGoogleClientSecret = hasConfiguredValue(process.env.GOOGLE_CLIENT_SECRET);
+
+    if (hasGoogleClientId !== hasGoogleClientSecret) {
+      log(
+        "Google OAuth is partially configured. Set both GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET, or remove both to disable Google login.",
+        "config",
+      );
+    }
+
     if (!process.env.APP_URL) {
       log(
         "APP_URL is missing in production. Stripe redirects and absolute URLs may be incorrect.",
@@ -108,12 +122,8 @@ app.use((req, res, next) => {
 (async () => {
   logConfigurationWarnings();
 
-  // DEBUG: Log Google OAuth env vars at startup
-  log(`GOOGLE_CLIENT_ID: ${process.env.GOOGLE_CLIENT_ID ? '[set]' : '[undefined]'}`);
-  log(`GOOGLE_CLIENT_SECRET: ${process.env.GOOGLE_CLIENT_SECRET ? '[set]' : '[undefined]'}`);
-  // Optionally, log the actual values if needed (remove in production for security)
-  // log(`GOOGLE_CLIENT_ID value: ${process.env.GOOGLE_CLIENT_ID}`);
-  // log(`GOOGLE_CLIENT_SECRET value: ${process.env.GOOGLE_CLIENT_SECRET}`);
+  log(`GOOGLE_CLIENT_ID: ${hasConfiguredValue(process.env.GOOGLE_CLIENT_ID) ? '[set]' : '[undefined]'}`);
+  log(`GOOGLE_CLIENT_SECRET: ${hasConfiguredValue(process.env.GOOGLE_CLIENT_SECRET) ? '[set]' : '[undefined]'}`);
   await setupAuth(app);
   await registerRoutes(httpServer, app);
 

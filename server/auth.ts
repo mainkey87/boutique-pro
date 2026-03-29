@@ -65,6 +65,22 @@ function getAppUrl(): string {
   return (process.env.APP_URL || "http://127.0.0.1:5000").replace(/\/$/, "");
 }
 
+function getGoogleOAuthConfig(): { clientId: string; clientSecret: string } | null {
+  const clientId = process.env.GOOGLE_CLIENT_ID?.trim();
+  const clientSecret = process.env.GOOGLE_CLIENT_SECRET?.trim();
+
+  if (!clientId && !clientSecret) {
+    return null;
+  }
+
+  if (!clientId || !clientSecret) {
+    console.warn("[auth] Google OAuth is partially configured and will be disabled until both GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET are set.");
+    return null;
+  }
+
+  return { clientId, clientSecret };
+}
+
 function isDevelopmentLikeEnvironment(): boolean {
   return process.env.NODE_ENV !== "production";
 }
@@ -99,6 +115,8 @@ export async function setupAuth(app: Express) {
   app.use(passport.initialize());
   app.use(passport.session());
 
+  const googleOAuthConfig = getGoogleOAuthConfig();
+
   passport.use(
     new LocalStrategy(
       { usernameField: "email", passwordField: "password" },
@@ -117,12 +135,12 @@ export async function setupAuth(app: Express) {
     )
   );
 
-  if (process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET) {
+  if (googleOAuthConfig) {
     passport.use(
       new GoogleStrategy(
         {
-          clientID: process.env.GOOGLE_CLIENT_ID,
-          clientSecret: process.env.GOOGLE_CLIENT_SECRET,
+          clientID: googleOAuthConfig.clientId,
+          clientSecret: googleOAuthConfig.clientSecret,
           callbackURL: `${getAppUrl()}/api/auth/google/callback`,
         },
         async (_accessToken, _refreshToken, profile: Profile, done) => {
@@ -309,7 +327,7 @@ export async function setupAuth(app: Express) {
   });
 
   app.get("/api/auth/google", (req, res, next) => {
-    if (!process.env.GOOGLE_CLIENT_ID || !process.env.GOOGLE_CLIENT_SECRET) {
+    if (!googleOAuthConfig) {
       return res.status(503).json({ message: "Google auth is not configured" });
     }
 
@@ -318,6 +336,10 @@ export async function setupAuth(app: Express) {
   });
 
   app.get("/api/auth/google/callback", (req, res, next) => {
+    if (!googleOAuthConfig) {
+      return res.redirect("/account?auth=unavailable");
+    }
+
     passport.authenticate("google", { session: true }, (error: unknown, user: User | false) => {
       if (error || !user) {
         return res.redirect("/account?auth=error");
