@@ -5,8 +5,10 @@
   "license": "MIT",
   "scripts": {
     "dev": "NODE_ENV=development tsx server/index.ts",
-    "build": "tsx script/build.ts",
-    "deploy": "npm run build && wrangler deploy",
+    "build": "tsx script/build.ts all",
+    "build:frontend": "tsx script/build.ts client",
+    "build:server": "tsx script/build.ts server",
+    "deploy": "npm run build:frontend && wrangler deploy",
     "preview": "wrangler dev",
     "start": "node dist/index.cjs",
     "check": "tsc",

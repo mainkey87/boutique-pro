@@ -44,7 +44,7 @@ export function getBackendUrl(host?: string, protocol = "http"): string {
 }
 
 export function getAssetBaseUrl(host?: string, protocol = "http"): string {
-  return getBackendUrl(host, protocol);
+  return getFrontendUrl(host, protocol);
 }
 
 export function getAllowedOrigins(): string[] {

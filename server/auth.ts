@@ -11,7 +11,6 @@ import { forgotPasswordSchema, loginUserSchema, publicUserSchema, registerUserSc
 import { customerProfileUpdateSchema } from "@shared/schema";
 import { appAuthStorage } from "./app-auth-storage";
 import {
-  getBackendUrl,
   getFrontendUrl,
   getGoogleOAuthConfig,
   getSessionSecret,
@@ -66,6 +65,22 @@ function toPublicUser(user: User) {
 
 function isDevelopmentLikeEnvironment(): boolean {
   return !isProductionEnvironment();
+}
+
+function getSafeFrontendRedirectUrl(returnTo?: string): string {
+  const frontendUrl = getFrontendUrl();
+  const fallbackUrl = new URL("/account", `${frontendUrl}/`);
+
+  if (!returnTo) {
+    return fallbackUrl.toString();
+  }
+
+  try {
+    const resolvedUrl = new URL(returnTo, `${frontendUrl}/`);
+    return resolvedUrl.origin === fallbackUrl.origin ? resolvedUrl.toString() : fallbackUrl.toString();
+  } catch {
+    return fallbackUrl.toString();
+  }
 }
 
 export async function setupAuth(app: Express) {
@@ -124,7 +139,7 @@ export async function setupAuth(app: Express) {
         {
           clientID: googleOAuthConfig.clientId,
           clientSecret: googleOAuthConfig.clientSecret,
-          callbackURL: `${getBackendUrl()}/api/auth/google/callback`,
+          callbackURL: `${getFrontendUrl()}/api/auth/google/callback`,
         },
         async (_accessToken, _refreshToken, profile: Profile, done) => {
           try {
@@ -314,26 +329,26 @@ export async function setupAuth(app: Express) {
       return res.status(503).json({ message: "Google auth is not configured" });
     }
 
-    req.session.returnTo = typeof req.query.returnTo === "string" ? req.query.returnTo : "/account";
+    req.session.returnTo = typeof req.query.returnTo === "string" ? req.query.returnTo : undefined;
     passport.authenticate("google", { scope: ["profile", "email"] })(req, res, next);
   });
 
   app.get("/api/auth/google/callback", (req, res, next) => {
     if (!googleOAuthConfig) {
-      return res.redirect("/account?auth=unavailable");
+      return res.redirect(getSafeFrontendRedirectUrl("/account?auth=unavailable"));
     }
 
     passport.authenticate("google", { session: true }, (error: unknown, user: User | false) => {
       if (error || !user) {
-        return res.redirect("/account?auth=error");
+        return res.redirect(getSafeFrontendRedirectUrl("/account?auth=error"));
       }
 
       req.login(user, (loginError) => {
         if (loginError) {
-          return res.redirect("/account?auth=error");
+          return res.redirect(getSafeFrontendRedirectUrl("/account?auth=error"));
         }
 
-        const redirectTo = req.session.returnTo || "/account";
+        const redirectTo = getSafeFrontendRedirectUrl(req.session.returnTo);
         delete req.session.returnTo;
         return res.redirect(redirectTo);
       });

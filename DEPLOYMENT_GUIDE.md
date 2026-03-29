@@ -32,7 +32,6 @@ Copier `.env.example` vers `.env` puis renseigner les vraies valeurs.
 - `APP_URL`
 - `BACKEND_URL`
 - `CORS_ALLOWED_ORIGINS` (recommande si frontend et backend ont des origines publiques differentes)
-- `VITE_API_BASE_URL`
 - `STRIPE_SECRET_KEY`
 - `STRIPE_WEBHOOK_SECRET`
 - `RESEND_API_KEY`
@@ -45,7 +44,7 @@ Points importants:
 - `APP_URL` doit correspondre exactement a l'URL publique du frontend, utilisee par le navigateur.
 - `BACKEND_URL` doit correspondre a l'URL publique du backend Express, par exemple `https://send.nixyah.com`.
 - `CORS_ALLOWED_ORIGINS` doit lister les origines frontend autorisees, separees par des virgules, par exemple `https://nixyah.com,https://www.nixyah.com`.
-- `VITE_API_BASE_URL` doit pointer vers le backend public et doit generalement avoir la meme valeur que `BACKEND_URL`.
+- `VITE_API_BASE_URL` est optionnelle. Pour une publication via Cloudflare Worker, laisse-la vide afin que le frontend utilise `/api/*` sur son propre domaine public.
 - `STRIPE_WEBHOOK_SECRET` est obligatoire si tu veux que les commandes passent de `pending_payment` a `paid` automatiquement.
 - `STRIPE_WEBHOOK_SECRET` doit contenir la cle Stripe `whsec_...`, jamais l'URL du webhook.
 - `RESEND_API_KEY` et `RESEND_FROM_EMAIL` sont necessaires pour envoyer les emails de reinitialisation de mot de passe.
@@ -129,24 +128,25 @@ Le depot inclut maintenant un fichier `render.yaml` pour eviter une mauvaise det
 
 Parametres attendus pour le service Web:
 
-- Build Command: `npm ci --include=dev && npm run build`
+- Build Command: `npm ci --include=dev && npm run build:server`
 - Start Command: `NODE_ENV=production npm start`
 - Health Check Path: `/api/health`
 - Runtime: `Node 20`
 
 Pourquoi cette config:
 
-- le build depend de `tsx`, `vite` et `esbuild`, qui sont en `devDependencies`
-- si Render installe uniquement les dependances de production pendant le build, `npm run build` echoue
-- le start force `NODE_ENV=production` pour servir `dist/public` et ne pas tenter de lancer Vite cote serveur
+- le build depend de `tsx` et `esbuild`, qui sont en `devDependencies`
+- si Render installe uniquement les dependances de production pendant le build, `npm run build:server` echoue
+- le backend Render ne sert plus le frontend compile et ne depend plus de `dist/public`
 
 Avant de mettre en ligne:
 
 1. configurer toutes les variables d'environnement cote hebergeur
 2. renseigner l'URL publique finale du frontend dans `APP_URL`
 3. renseigner l'URL publique du backend dans `BACKEND_URL` et `VITE_API_BASE_URL`
+3. renseigner l'URL publique du backend dans `BACKEND_URL`
 4. renseigner `CORS_ALLOWED_ORIGINS` avec le ou les domaines frontend publics si l'API tourne sur un domaine distinct
-5. configurer Google OAuth avec le callback backend `${BACKEND_URL}/api/auth/google/callback`
+5. configurer Google OAuth avec le callback frontend `${APP_URL}/api/auth/google/callback`
 6. declarer le webhook Stripe public sur `${BACKEND_URL}/api/stripe/webhook`
 7. remplacer l'email legal placeholder dans `client/src/lib/legal-profile.ts`
 
@@ -163,7 +163,7 @@ Variables et parametres utiles cote Cloudflare:
 Commandes utiles:
 
 ```bash
-npm run build
+npm run build:frontend
 wrangler secret put BACKEND_ORIGIN
 wrangler deploy
 ```
@@ -171,7 +171,8 @@ wrangler deploy
 Points d'attention:
 
 - `BACKEND_ORIGIN` est utilise uniquement par le worker Cloudflare pour relayer `/api/*`
-- `BACKEND_URL` et `VITE_API_BASE_URL` doivent rester l'URL publique de l'API que le navigateur et le serveur utilisent
+- `BACKEND_URL` doit rester l'URL publique de l'API utilisee par le serveur
+- `VITE_API_BASE_URL` doit rester vide ou non definie pour laisser le frontend passer par le proxy `/api`
 - si le worker sert `https://nixyah.com`, alors `APP_URL` doit valoir `https://nixyah.com`
 - le backend doit autoriser l'origine frontend via `CORS_ALLOWED_ORIGINS`
 
