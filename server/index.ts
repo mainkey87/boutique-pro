@@ -1,6 +1,7 @@
 import "dotenv/config";
 import express, { type Request, Response, NextFunction } from "express";
 import { setupAuth } from "./auth";
+import { getAppOrigin, getBackendOrigin, getCorsAllowedOrigins, getPublicAppUrl, getPublicBackendUrl, isSplitDeployment, shouldServeStaticAssets } from "./config";
 import { registerRoutes } from "./routes";
 import { serveStatic } from "./static";
 import { createServer } from "http";
@@ -37,6 +38,32 @@ app.use(
 );
 
 app.use(express.urlencoded({ extended: false }));
+
+function isAllowedOrigin(origin: string): boolean {
+  return getCorsAllowedOrigins().includes(origin);
+}
+
+app.use((req, res, next) => {
+  const origin = req.headers.origin;
+
+  if (origin && isAllowedOrigin(origin)) {
+    res.header("Access-Control-Allow-Origin", origin);
+    res.header("Access-Control-Allow-Credentials", "true");
+    res.header("Access-Control-Allow-Headers", "Content-Type, Authorization, Stripe-Signature");
+    res.header("Access-Control-Allow-Methods", "GET,POST,PUT,PATCH,DELETE,OPTIONS");
+    res.header("Vary", "Origin");
+  }
+
+  if (req.method === "OPTIONS") {
+    return res.sendStatus(204);
+  }
+
+  return next();
+});
+
+app.get("/api/health", (_req, res) => {
+  res.json({ ok: true });
+});
 
 export function log(message: string, source = "express") {
   const formattedTime = new Date().toLocaleTimeString("en-US", {
@@ -76,6 +103,20 @@ function logConfigurationWarnings() {
         "config",
       );
     }
+
+    if (isSplitDeployment() && !process.env.BACKEND_URL) {
+      log(
+        "BACKEND_URL is missing in split deployment mode. Google OAuth callbacks and cross-origin API calls may fail.",
+        "config",
+      );
+    }
+
+    if (isSplitDeployment() && getCorsAllowedOrigins().length === 0) {
+      log(
+        "CORS_ALLOWED_ORIGINS is empty while frontend and backend use different origins. Browser requests with credentials will fail.",
+        "config",
+      );
+    }
   }
 }
 
@@ -111,6 +152,10 @@ app.use((req, res, next) => {
   // DEBUG: Log Google OAuth env vars at startup
   log(`GOOGLE_CLIENT_ID: ${process.env.GOOGLE_CLIENT_ID ? '[set]' : '[undefined]'}`);
   log(`GOOGLE_CLIENT_SECRET: ${process.env.GOOGLE_CLIENT_SECRET ? '[set]' : '[undefined]'}`);
+  log(`APP_URL: ${getPublicAppUrl()}`, "config");
+  log(`BACKEND_URL: ${getPublicBackendUrl()}`, "config");
+  log(`APP_ORIGIN: ${getAppOrigin() ?? '[unset]'}`, "config");
+  log(`BACKEND_ORIGIN: ${getBackendOrigin() ?? '[unset]'}`, "config");
   // Optionally, log the actual values if needed (remove in production for security)
   // log(`GOOGLE_CLIENT_ID value: ${process.env.GOOGLE_CLIENT_ID}`);
   // log(`GOOGLE_CLIENT_SECRET value: ${process.env.GOOGLE_CLIENT_SECRET}`);
@@ -133,11 +178,13 @@ app.use((req, res, next) => {
   // importantly only setup vite in development and after
   // setting up all the other routes so the catch-all route
   // doesn't interfere with the other routes
-  if (process.env.NODE_ENV === "production") {
+  if (process.env.NODE_ENV === "production" && shouldServeStaticAssets()) {
     serveStatic(app);
   } else {
-    const { setupVite } = await import("./vite");
-    await setupVite(httpServer, app);
+    if (process.env.NODE_ENV !== "production") {
+      const { setupVite } = await import("./vite");
+      await setupVite(httpServer, app);
+    }
   }
 
   // ALWAYS serve the app on the port specified in the environment variable PORT

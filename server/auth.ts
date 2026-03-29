@@ -10,6 +10,7 @@ import type { User } from "@shared/models/auth";
 import { forgotPasswordSchema, loginUserSchema, publicUserSchema, registerUserSchema, resetPasswordSchema } from "@shared/models/auth";
 import { customerProfileUpdateSchema } from "@shared/schema";
 import { appAuthStorage } from "./app-auth-storage";
+import { getPublicAppUrl, getPublicBackendUrl, getSessionSameSite, isSplitDeployment } from "./config";
 import { isResendConfigured, sendPasswordResetEmail } from "./mail";
 
 declare module "express-session" {
@@ -61,10 +62,6 @@ function getSessionSecret(): string {
   return process.env.SESSION_SECRET || "development-session-secret-change-me";
 }
 
-function getAppUrl(): string {
-  return (process.env.APP_URL || "http://127.0.0.1:5000").replace(/\/$/, "");
-}
-
 function isDevelopmentLikeEnvironment(): boolean {
   return process.env.NODE_ENV !== "production";
 }
@@ -90,7 +87,7 @@ export async function setupAuth(app: Express) {
       cookie: {
         httpOnly: true,
         secure: process.env.NODE_ENV === "production",
-        sameSite: "lax",
+        sameSite: getSessionSameSite(),
         maxAge: 1000 * 60 * 60 * 24 * 7,
       },
     })
@@ -123,7 +120,7 @@ export async function setupAuth(app: Express) {
         {
           clientID: process.env.GOOGLE_CLIENT_ID,
           clientSecret: process.env.GOOGLE_CLIENT_SECRET,
-          callbackURL: `${getAppUrl()}/api/auth/google/callback`,
+          callbackURL: `${getPublicBackendUrl()}/api/auth/google/callback`,
         },
         async (_accessToken, _refreshToken, profile: Profile, done) => {
           try {
@@ -263,7 +260,7 @@ export async function setupAuth(app: Express) {
 
     await appAuthStorage.createPasswordResetToken(user.id, tokenHash, expiresAt);
 
-    const resetUrl = `${getAppUrl()}/reset-password/${token}`;
+    const resetUrl = `${getPublicAppUrl()}/reset-password/${token}`;
     console.log(`[auth] Password reset link for ${normalizedEmail}: ${resetUrl}`);
 
     if (isResendConfigured()) {
@@ -320,17 +317,21 @@ export async function setupAuth(app: Express) {
   app.get("/api/auth/google/callback", (req, res, next) => {
     passport.authenticate("google", { session: true }, (error: unknown, user: User | false) => {
       if (error || !user) {
-        return res.redirect("/account?auth=error");
+        return res.redirect(new URL("/account?auth=error", `${getPublicAppUrl()}/`).toString());
       }
 
       req.login(user, (loginError) => {
         if (loginError) {
-          return res.redirect("/account?auth=error");
+          return res.redirect(new URL("/account?auth=error", `${getPublicAppUrl()}/`).toString());
         }
 
         const redirectTo = req.session.returnTo || "/account";
         delete req.session.returnTo;
-        return res.redirect(redirectTo);
+        const redirectUrl = new URL(redirectTo, `${getPublicAppUrl()}/`).toString();
+        if (isSplitDeployment()) {
+          res.setHeader("Cache-Control", "no-store");
+        }
+        return res.redirect(redirectUrl);
       });
     })(req, res, next);
   });

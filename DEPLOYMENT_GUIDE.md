@@ -30,6 +30,11 @@ Copier `.env.example` vers `.env` puis renseigner les vraies valeurs.
 - `DATABASE_URL`
 - `SESSION_SECRET`
 - `APP_URL`
+- `BACKEND_URL`
+- `CORS_ALLOWED_ORIGINS`
+- `VITE_API_BASE_URL`
+- `SERVE_STATIC`
+- `BUILD_FRONTEND`
 - `STRIPE_SECRET_KEY`
 - `STRIPE_WEBHOOK_SECRET`
 - `RESEND_API_KEY`
@@ -39,7 +44,11 @@ Copier `.env.example` vers `.env` puis renseigner les vraies valeurs.
 
 Points importants:
 
-- `APP_URL` doit correspondre exactement a l'URL publique utilisee par le navigateur.
+- `APP_URL` doit correspondre exactement a l'URL publique du frontend utilisee par le navigateur.
+- `BACKEND_URL` doit correspondre a l'URL publique du backend Render.
+- `CORS_ALLOWED_ORIGINS` doit contenir l'origine du frontend, par exemple `https://www.your-storefront-domain.com`.
+- `VITE_API_BASE_URL` doit pointer vers l'API Render si le frontend et le backend sont sur des origines differentes.
+- `SERVE_STATIC=false` et `BUILD_FRONTEND=false` permettent d'executer Render en mode API only.
 - `STRIPE_WEBHOOK_SECRET` est obligatoire si tu veux que les commandes passent de `pending_payment` a `paid` automatiquement.
 - `RESEND_API_KEY` et `RESEND_FROM_EMAIL` sont necessaires pour envoyer les emails de reinitialisation de mot de passe.
 - L'email legal public dans `client/src/lib/legal-profile.ts` doit etre remplace avant mise en ligne.
@@ -116,10 +125,23 @@ Le projet depend d'un backend Express et d'une base PostgreSQL. Un deploiement p
 Avant de mettre en ligne:
 
 1. configurer toutes les variables d'environnement cote hebergeur
-2. renseigner l'URL publique finale dans `APP_URL`
-3. configurer Google OAuth avec cette meme URL
-4. declarer le webhook Stripe public vers `/api/stripe/webhook`
-5. remplacer l'email legal placeholder dans `client/src/lib/legal-profile.ts`
+2. renseigner l'URL publique du frontend dans `APP_URL`
+3. renseigner l'URL publique du backend Render dans `BACKEND_URL`
+4. configurer `CORS_ALLOWED_ORIGINS` avec l'origine du frontend
+5. configurer Google OAuth avec `BACKEND_URL/api/auth/google/callback` comme callback
+6. declarer le webhook Stripe public vers `BACKEND_URL/api/stripe/webhook`
+7. remplacer l'email legal placeholder dans `client/src/lib/legal-profile.ts`
+
+## Render backend only
+
+Pour un backend separe sur Render:
+
+1. connecter le repo GitHub `mainkey87/boutique-pro` a Render
+2. utiliser `npm install && BUILD_FRONTEND=false npm run build` comme commande de build
+3. utiliser `npm run start` comme commande de demarrage
+4. definir `SERVE_STATIC=false`
+5. verifier que le health check Render cible `/api/health`
+6. definir `BACKEND_URL` avec l'URL publique Render attribuee au service
 
 ## API principales
 
