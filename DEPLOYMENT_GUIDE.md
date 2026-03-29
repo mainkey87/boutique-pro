@@ -138,6 +138,7 @@ Pourquoi cette config:
 - le build depend de `tsx` et `esbuild`, qui sont en `devDependencies`
 - si Render installe uniquement les dependances de production pendant le build, `npm run build:server` echoue
 - le backend Render ne sert plus le frontend compile et ne depend plus de `dist/public`
+- le backend Render ne doit servir aucun fichier statique, y compris le favicon; toute requete non API doit rester hors du service Express
 
 Avant de mettre en ligne:
 
@@ -175,6 +176,7 @@ Points d'attention:
 - `VITE_API_BASE_URL` doit rester vide ou non definie pour laisser le frontend passer par le proxy `/api`
 - si le worker sert `https://nixyah.com`, alors `APP_URL` doit valoir `https://nixyah.com`
 - le backend doit autoriser l'origine frontend via `CORS_ALLOWED_ORIGINS`
+- si une requete arrive sur Render hors `/api/*`, le backend doit repondre en 404 et ne jamais tenter de servir le storefront
 
 ## API principales
 

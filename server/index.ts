@@ -10,23 +10,9 @@ import {
 } from "./config";
 import { registerRoutes } from "./routes";
 import { createServer } from "http";
-import path from "path";
 
 const app = express();
 const httpServer = createServer(app);
-
-// Serve favicon
-const faviconPath = path.join(process.cwd(), "client", "public", "favicon.png");
-app.get("/favicon.png", (req, res) => {
-  res.sendFile(faviconPath, (err) => {
-    if (err) {
-      res.status(404).send('Not found');
-    }
-  });
-});
-app.get("/favicon.ico", (req, res) => {
-  res.status(404).send('Not found');
-});
 
 declare module "http" {
   interface IncomingMessage {
@@ -129,6 +115,16 @@ app.use((req, res, next) => {
   if (process.env.NODE_ENV !== "production") {
     const { setupVite } = await import("./vite");
     await setupVite(httpServer, app);
+  } else {
+    app.use((req, res, next) => {
+      if (!req.path.startsWith("/api")) {
+        return res.status(404).json({
+          message: "Frontend assets are served by Cloudflare, not the backend.",
+        });
+      }
+
+      return next();
+    });
   }
 
   // ALWAYS serve the app on the port specified in the environment variable PORT
