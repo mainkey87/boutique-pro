@@ -1,5 +1,4 @@
 import { Resend } from "resend";
-import { getResendConfig } from "./config";
 
 type PasswordResetEmailInput = {
   to: string;
@@ -8,12 +7,24 @@ type PasswordResetEmailInput = {
 };
 
 function getResendClient(): Resend | null {
-  const resendConfig = getResendConfig();
-  if (!resendConfig) {
+  const apiKey = process.env.RESEND_API_KEY;
+  if (!apiKey) {
     return null;
   }
 
-  return new Resend(resendConfig.apiKey);
+  return new Resend(apiKey);
+}
+
+function getFromEmail(): string | null {
+  return process.env.RESEND_FROM_EMAIL?.trim() || null;
+}
+
+function getFromName(): string {
+  return process.env.RESEND_FROM_NAME?.trim() || "LUXE";
+}
+
+function getReplyTo(): string | undefined {
+  return process.env.RESEND_REPLY_TO?.trim() || undefined;
 }
 
 function escapeHtml(value: string): string {
@@ -26,14 +37,14 @@ function escapeHtml(value: string): string {
 }
 
 export function isResendConfigured(): boolean {
-  return getResendConfig() !== null;
+  return !!(process.env.RESEND_API_KEY && getFromEmail());
 }
 
 export async function sendPasswordResetEmail({ to, resetUrl, firstName }: PasswordResetEmailInput): Promise<void> {
   const resend = getResendClient();
-  const resendConfig = getResendConfig();
+  const fromEmail = getFromEmail();
 
-  if (!resend || !resendConfig) {
+  if (!resend || !fromEmail) {
     throw new Error("Resend is not configured");
   }
 
@@ -42,9 +53,9 @@ export async function sendPasswordResetEmail({ to, resetUrl, firstName }: Passwo
   const greeting = safeFirstName ? `Bonjour ${safeFirstName},` : "Bonjour,";
 
   await resend.emails.send({
-    from: `${resendConfig.fromName} <${resendConfig.fromEmail}>`,
+    from: `${getFromName()} <${fromEmail}>`,
     to,
-    replyTo: resendConfig.replyTo,
+    replyTo: getReplyTo(),
     subject: "Reinitialisation de votre mot de passe",
     text: [
       `${safeFirstName ? `Bonjour ${firstName},` : "Bonjour,"}`,

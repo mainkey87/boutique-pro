@@ -3,7 +3,6 @@ import { createServer, type Server } from "http";
 import Stripe from "stripe";
 import { storage } from "./storage";
 import { appAuthStorage } from "./app-auth-storage";
-import { getAssetBaseUrl, getFrontendUrl } from "./config";
 import { getAuthenticatedUser, requireAuthenticated } from "./auth";
 import { api } from "@shared/routes";
 import { getBasePriceUSD, getDiscountAmountEUR, getDiscountedPriceEUR, getDiscountedUnitAmountCents, getOriginalPriceEUR, PROMO_PERCENT } from "@shared/pricing";
@@ -13,6 +12,16 @@ const stripe = process.env.STRIPE_SECRET_KEY
   ? new Stripe(process.env.STRIPE_SECRET_KEY)
   : null;
 const stripeWebhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
+
+function getBaseUrl(host: string | undefined, protocol = "http"): string {
+  if (process.env.APP_URL) {
+    return process.env.APP_URL.replace(/\/$/, "");
+  }
+  if (!host) {
+    return "http://localhost:5000";
+  }
+  return `${protocol}://${host}`;
+}
 
 function toAbsoluteImageUrl(image: string, baseUrl: string): string | undefined {
   if (/^https?:\/\//i.test(image)) {
@@ -155,8 +164,7 @@ export async function registerRoutes(
         });
       }
 
-      const frontendUrl = getFrontendUrl(req.get("host"), req.protocol);
-      const assetBaseUrl = getAssetBaseUrl(req.get("host"), req.protocol);
+      const baseUrl = getBaseUrl(req.get("host"), req.protocol);
       const pendingItems: Array<{
         productId: number;
         productName: string;
@@ -197,7 +205,7 @@ export async function registerRoutes(
                 name: product.name,
                 description: `${product.description} Promo valable: -${PROMO_PERCENT}%`,
                 images: (() => {
-                  const image = toAbsoluteImageUrl(product.image, assetBaseUrl);
+                  const image = toAbsoluteImageUrl(product.image, baseUrl);
                   return image ? [image] : undefined;
                 })(),
               },
@@ -219,8 +227,8 @@ export async function registerRoutes(
       const session = await stripe.checkout.sessions.create({
         mode: "payment",
         line_items: lineItems,
-        success_url: parsed.data.successUrl ?? `${frontendUrl}/?checkout=success`,
-        cancel_url: parsed.data.cancelUrl ?? `${frontendUrl}/?checkout=cancelled`,
+        success_url: parsed.data.successUrl ?? `${baseUrl}/?checkout=success`,
+        cancel_url: parsed.data.cancelUrl ?? `${baseUrl}/?checkout=cancelled`,
         metadata: {
           promo: `${PROMO_PERCENT}%`,
           source: "ma-boutique",
