@@ -90,6 +90,11 @@ export const api = {
     },
   },
   auth: {
+    google: {
+      method: 'GET' as const,
+      path: '/api/auth/google' as const,
+      responses: {},
+    },
     user: {
       method: 'GET' as const,
       path: '/api/auth/user' as const,

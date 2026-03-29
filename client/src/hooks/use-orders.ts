@@ -1,8 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 import type { OrderResponse } from "@shared/routes";
+import { getApiUrl } from "@/lib/api-base";
 
 async function fetchOrders(): Promise<OrderResponse[]> {
-  const response = await fetch("/api/orders", {
+  const response = await fetch(getApiUrl("/api/orders"), {
     credentials: "include",
   });
 

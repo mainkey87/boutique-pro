@@ -1,8 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type TestimonialResponse } from "@shared/routes";
+import { getApiUrl } from "@/lib/api-base";
 
 async function fetchTestimonials(): Promise<TestimonialResponse[]> {
-  const response = await fetch(api.testimonials.list.path, {
+  const response = await fetch(getApiUrl(api.testimonials.list.path), {
     credentials: "include",
   });
 
@@ -23,7 +24,7 @@ async function createTestimonial(input: {
   inconvenienceComment?: string;
   recommend: boolean;
 }): Promise<TestimonialResponse> {
-  const response = await fetch(api.testimonials.create.path, {
+  const response = await fetch(getApiUrl(api.testimonials.create.path), {
     method: api.testimonials.create.method,
     credentials: "include",
     headers: {

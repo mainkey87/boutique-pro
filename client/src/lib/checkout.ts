@@ -1,4 +1,5 @@
 import { api } from "@shared/routes";
+import { getApiUrl } from "./api-base";
 
 interface CheckoutItemInput {
   id: number;
@@ -6,7 +7,7 @@ interface CheckoutItemInput {
 }
 
 export async function startStripeCheckout(items: CheckoutItemInput[]) {
-  const res = await fetch(api.checkout.createSession.path, {
+  const res = await fetch(getApiUrl(api.checkout.createSession.path), {
     method: api.checkout.createSession.method,
     headers: {
       "Content-Type": "application/json",

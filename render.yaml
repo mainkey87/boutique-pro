@@ -5,7 +5,7 @@ services:
     rootDir: .
     buildCommand: npm ci --include=dev && npm run build
     startCommand: NODE_ENV=production npm start
-    healthCheckPath: /
+    healthCheckPath: /api/products
     envVars:
       - key: NODE_VERSION
         value: 20
@@ -14,6 +14,10 @@ services:
       - key: SESSION_SECRET
         sync: false
       - key: APP_URL
+        sync: false
+      - key: BACKEND_URL
+        sync: false
+      - key: VITE_API_BASE_URL
         sync: false
       - key: STRIPE_SECRET_KEY
         sync: false

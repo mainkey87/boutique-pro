@@ -61,8 +61,21 @@ function getSessionSecret(): string {
   return process.env.SESSION_SECRET || "development-session-secret-change-me";
 }
 
-function getAppUrl(): string {
+function normalizeUrl(url: string | undefined): string | null {
+  const value = url?.trim();
+  if (!value) {
+    return null;
+  }
+
+  return value.replace(/\/$/, "");
+}
+
+function getFrontendUrl(): string {
   return (process.env.APP_URL || "http://127.0.0.1:5000").replace(/\/$/, "");
+}
+
+function getBackendUrl(): string {
+  return normalizeUrl(process.env.BACKEND_URL) ?? getFrontendUrl();
 }
 
 function getGoogleOAuthConfig(): { clientId: string; clientSecret: string } | null {
@@ -141,7 +154,7 @@ export async function setupAuth(app: Express) {
         {
           clientID: googleOAuthConfig.clientId,
           clientSecret: googleOAuthConfig.clientSecret,
-          callbackURL: `${getAppUrl()}/api/auth/google/callback`,
+          callbackURL: `${getBackendUrl()}/api/auth/google/callback`,
         },
         async (_accessToken, _refreshToken, profile: Profile, done) => {
           try {
@@ -281,7 +294,7 @@ export async function setupAuth(app: Express) {
 
     await appAuthStorage.createPasswordResetToken(user.id, tokenHash, expiresAt);
 
-    const resetUrl = `${getAppUrl()}/reset-password/${token}`;
+    const resetUrl = `${getFrontendUrl()}/reset-password/${token}`;
     console.log(`[auth] Password reset link for ${normalizedEmail}: ${resetUrl}`);
 
     if (isResendConfigured()) {

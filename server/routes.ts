@@ -13,7 +13,16 @@ const stripe = process.env.STRIPE_SECRET_KEY
   : null;
 const stripeWebhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
 
-function getBaseUrl(host: string | undefined, protocol = "http"): string {
+function normalizeUrl(url: string | undefined): string | null {
+  const value = url?.trim();
+  if (!value) {
+    return null;
+  }
+
+  return value.replace(/\/$/, "");
+}
+
+function getFrontendUrl(host: string | undefined, protocol = "http"): string {
   if (process.env.APP_URL) {
     return process.env.APP_URL.replace(/\/$/, "");
   }
@@ -21,6 +30,10 @@ function getBaseUrl(host: string | undefined, protocol = "http"): string {
     return "http://localhost:5000";
   }
   return `${protocol}://${host}`;
+}
+
+function getAssetBaseUrl(host: string | undefined, protocol = "http"): string {
+  return normalizeUrl(process.env.BACKEND_URL) ?? getFrontendUrl(host, protocol);
 }
 
 function toAbsoluteImageUrl(image: string, baseUrl: string): string | undefined {
@@ -164,7 +177,8 @@ export async function registerRoutes(
         });
       }
 
-      const baseUrl = getBaseUrl(req.get("host"), req.protocol);
+      const frontendUrl = getFrontendUrl(req.get("host"), req.protocol);
+      const assetBaseUrl = getAssetBaseUrl(req.get("host"), req.protocol);
       const pendingItems: Array<{
         productId: number;
         productName: string;
@@ -205,7 +219,7 @@ export async function registerRoutes(
                 name: product.name,
                 description: `${product.description} Promo valable: -${PROMO_PERCENT}%`,
                 images: (() => {
-                  const image = toAbsoluteImageUrl(product.image, baseUrl);
+                  const image = toAbsoluteImageUrl(product.image, assetBaseUrl);
                   return image ? [image] : undefined;
                 })(),
               },
@@ -227,8 +241,8 @@ export async function registerRoutes(
       const session = await stripe.checkout.sessions.create({
         mode: "payment",
         line_items: lineItems,
-        success_url: parsed.data.successUrl ?? `${baseUrl}/?checkout=success`,
-        cancel_url: parsed.data.cancelUrl ?? `${baseUrl}/?checkout=cancelled`,
+        success_url: parsed.data.successUrl ?? `${frontendUrl}/?checkout=success`,
+        cancel_url: parsed.data.cancelUrl ?? `${frontendUrl}/?checkout=cancelled`,
         metadata: {
           promo: `${PROMO_PERCENT}%`,
           source: "ma-boutique",

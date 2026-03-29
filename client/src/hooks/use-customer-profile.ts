@@ -1,9 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@shared/routes";
 import type { CustomerProfileResponse, CustomerProfileUpdateInput } from "@shared/schema";
+import { getApiUrl } from "@/lib/api-base";
 
 async function fetchCustomerProfile(): Promise<CustomerProfileResponse | null> {
-  const response = await fetch(api.auth.customerProfile.path, {
+  const response = await fetch(getApiUrl(api.auth.customerProfile.path), {
     credentials: "include",
   });
 
@@ -19,7 +20,7 @@ async function fetchCustomerProfile(): Promise<CustomerProfileResponse | null> {
 }
 
 async function updateCustomerProfile(input: CustomerProfileUpdateInput): Promise<CustomerProfileResponse> {
-  const response = await fetch(api.auth.updateCustomerProfile.path, {
+  const response = await fetch(getApiUrl(api.auth.updateCustomerProfile.path), {
     method: api.auth.updateCustomerProfile.method,
     credentials: "include",
     headers: {

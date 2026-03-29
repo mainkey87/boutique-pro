@@ -1,10 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type ForgotPasswordResponse, type PublicUserResponse } from "@shared/routes";
+import { getApiUrl } from "@/lib/api-base";
 
 type User = PublicUserResponse;
 
 async function fetchUser(): Promise<User | null> {
-  const response = await fetch(api.auth.user.path, {
+  const response = await fetch(getApiUrl(api.auth.user.path), {
     credentials: "include",
   });
 
@@ -20,7 +21,7 @@ async function fetchUser(): Promise<User | null> {
 }
 
 async function authenticate(path: string, body: Record<string, string>): Promise<User> {
-  const response = await fetch(path, {
+  const response = await fetch(getApiUrl(path), {
     method: "POST",
     credentials: "include",
     headers: {
@@ -38,7 +39,7 @@ async function authenticate(path: string, body: Record<string, string>): Promise
 }
 
 async function postJson<T>(path: string, body: Record<string, string>): Promise<T> {
-  const response = await fetch(path, {
+  const response = await fetch(getApiUrl(path), {
     method: "POST",
     credentials: "include",
     headers: {
@@ -56,7 +57,7 @@ async function postJson<T>(path: string, body: Record<string, string>): Promise<
 }
 
 async function logout(): Promise<void> {
-  const response = await fetch(api.auth.logout.path, {
+  const response = await fetch(getApiUrl(api.auth.logout.path), {
     method: api.auth.logout.method,
     credentials: "include",
   });
@@ -107,7 +108,7 @@ export function useAuth() {
   });
 
   const loginWithGoogle = (returnTo = "/account") => {
-    window.location.href = `/api/auth/google?returnTo=${encodeURIComponent(returnTo)}`;
+    window.location.href = `${getApiUrl(api.auth.google.path)}?returnTo=${encodeURIComponent(returnTo)}`;
   };
 
   return {

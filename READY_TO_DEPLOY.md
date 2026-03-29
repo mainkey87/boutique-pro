@@ -20,7 +20,7 @@ Deja en place:
 Blocants actuels:
 
 - remplacer l'email placeholder dans `client/src/lib/legal-profile.ts`
-- definir `STRIPE_WEBHOOK_SECRET` chez l'hebergeur
+- definir `STRIPE_WEBHOOK_SECRET` chez l'hebergeur avec la valeur `whsec_...` fournie par Stripe
 - definir `RESEND_API_KEY` et `RESEND_FROM_EMAIL` chez l'hebergeur
 - configurer le webhook Stripe public vers `/api/stripe/webhook`
 - verifier que `APP_URL` pointe vers le vrai domaine public
@@ -28,6 +28,8 @@ Blocants actuels:
 - deployer Render avec `render.yaml` ou reprendre exactement ces commandes:
 	- build: `npm ci --include=dev && npm run build`
 	- start: `NODE_ENV=production npm start`
+
+Un fichier `.env.example` est maintenant attendu comme modele de configuration locale et de deploiement.
 
 ## Verification minimale
 

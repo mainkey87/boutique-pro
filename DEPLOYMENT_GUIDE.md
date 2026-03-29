@@ -30,6 +30,8 @@ Copier `.env.example` vers `.env` puis renseigner les vraies valeurs.
 - `DATABASE_URL`
 - `SESSION_SECRET`
 - `APP_URL`
+- `BACKEND_URL`
+- `VITE_API_BASE_URL`
 - `STRIPE_SECRET_KEY`
 - `STRIPE_WEBHOOK_SECRET`
 - `RESEND_API_KEY`
@@ -39,8 +41,11 @@ Copier `.env.example` vers `.env` puis renseigner les vraies valeurs.
 
 Points importants:
 
-- `APP_URL` doit correspondre exactement a l'URL publique utilisee par le navigateur.
+- `APP_URL` doit correspondre exactement a l'URL publique du frontend, utilisee par le navigateur.
+- `BACKEND_URL` doit correspondre a l'URL publique du backend Express, par exemple `https://send.nixyah.com`.
+- `VITE_API_BASE_URL` doit pointer vers le backend public et doit generalement avoir la meme valeur que `BACKEND_URL`.
 - `STRIPE_WEBHOOK_SECRET` est obligatoire si tu veux que les commandes passent de `pending_payment` a `paid` automatiquement.
+- `STRIPE_WEBHOOK_SECRET` doit contenir la cle Stripe `whsec_...`, jamais l'URL du webhook.
 - `RESEND_API_KEY` et `RESEND_FROM_EMAIL` sont necessaires pour envoyer les emails de reinitialisation de mot de passe.
 - L'email legal public dans `client/src/lib/legal-profile.ts` doit etre remplace avant mise en ligne.
 
@@ -121,7 +126,7 @@ Parametres attendus pour le service Web:
 
 - Build Command: `npm ci --include=dev && npm run build`
 - Start Command: `NODE_ENV=production npm start`
-- Health Check Path: `/`
+- Health Check Path: `/api/products`
 - Runtime: `Node 20`
 
 Pourquoi cette config:
@@ -133,10 +138,11 @@ Pourquoi cette config:
 Avant de mettre en ligne:
 
 1. configurer toutes les variables d'environnement cote hebergeur
-2. renseigner l'URL publique finale dans `APP_URL`
-3. configurer Google OAuth avec cette meme URL
-4. declarer le webhook Stripe public vers `/api/stripe/webhook`
-5. remplacer l'email legal placeholder dans `client/src/lib/legal-profile.ts`
+2. renseigner l'URL publique finale du frontend dans `APP_URL`
+3. renseigner l'URL publique du backend dans `BACKEND_URL` et `VITE_API_BASE_URL`
+4. configurer Google OAuth avec le callback backend `${BACKEND_URL}/api/auth/google/callback`
+5. declarer le webhook Stripe public sur `${BACKEND_URL}/api/stripe/webhook`
+6. remplacer l'email legal placeholder dans `client/src/lib/legal-profile.ts`
 
 ## API principales
 
